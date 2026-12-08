@@ -1,18 +1,20 @@
 """
-obstacle_manager.py (GAIL Scaled Version)
-===========================================
-Manages 15 scaled dynamic obstacles across 3 behavior modes:
-  1. Pursuers (5): Target the robot's position at scaled speed (0.40 m/s).
-  2. Goal Defenders (5): Patrol around the scaled target goal (12.0, 0.0).
-  3. Random Roamers (5): Move in randomized directions across scaled arena [-16, 16] x [-8, 8].
-
-Obstacle positions and velocities are scaled up by 2.0x relative to Version 3.
+obstacle_manager.py
+====================
+Manages 15 dynamic obstacles across 3 behavior modes, used by both the
+expert-demonstration collector (collect_dataset.py) and the AIRL training
+environment (airl_env.py) so expert and agent rollouts face identical
+obstacle dynamics:
+  1. Pursuers (5): Target the robot's position at a fixed speed (0.40 m/s).
+  2. Goal Defenders (5): Patrol around the episode's goal (target_pos).
+  3. Random Roamers (5): Move in randomized directions across the arena
+     [-16, 16] x [-8, 8].
 """
 
 import numpy as np
 
 class ObstacleManager:
-    def __init__(self, initial_positions, speed=0.40, separation_dist=1.30, arena_bounds=(15.0, 7.5), target_pos=(12.0, 0.0)):
+    def __init__(self, initial_positions, speed=0.40, separation_dist=1.30, arena_bounds=(15.0, 7.5), target_pos=(12.0, 0.0), seed=42, behaviors=None):
         self.obs_positions = np.array(initial_positions, dtype=np.float32)[:, :2]
         self.speed = speed
         self.separation_dist = separation_dist
@@ -23,8 +25,8 @@ class ObstacleManager:
 
         # Behaviors across 15 obstacles:
         # First 5: Pursuers, Next 5: Goal Defenders, Last 5: Random Roamers
-        self.behaviors = []
-        for i in range(self.num_obs):
+        self.behaviors = list(behaviors) if behaviors is not None else []
+        for i in range(len(self.behaviors), self.num_obs):
             if i < 5:
                 self.behaviors.append("pursuit")
             elif i < 10:
@@ -32,8 +34,13 @@ class ObstacleManager:
             else:
                 self.behaviors.append("random_roam")
 
-        np.random.seed(42)
-        random_angles = np.random.uniform(0, 2 * np.pi, size=self.num_obs)
+        # A locally-seeded RNG keeps the roamers' initial headings
+        # reproducible without clobbering the global numpy random state
+        # (reseeding np.random globally here would otherwise desync any
+        # exploration/sampling randomness elsewhere in the training loop
+        # every time an episode resets and recreates this manager).
+        rng = np.random.RandomState(seed)
+        random_angles = rng.uniform(0, 2 * np.pi, size=self.num_obs)
         self.random_dirs = np.column_stack([np.cos(random_angles), np.sin(random_angles)])
 
     def reset(self, initial_positions):

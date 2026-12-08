@@ -1,0 +1,16 @@
+{
+ "reward": {
+  "mean_expert": 0.8087510466575623,
+  "mean_expert_noisy": 0.7953715920448303,
+  "mean_expert_bad": 0.7904012799263,
+  "mean_random": 0.6708720922470093,
+  "mean_policy": 0.6516593098640442,
+  "auc_expert_vs_expert_noisy": 0.5090285110876452,
+  "auc_expert_vs_expert_bad": 0.5117353135891362,
+  "auc_expert_vs_random": 0.635921601910608,
+  "auc_expert_vs_policy": 0.6428715762577079,
+  "spearman_vs_clearance": 0.050597301991787504,
+  "spearman_vs_goal_progress": 0.15147018019381536,
+  "z_reward_before_collision": -1.1669703722000122
+ }
+}
