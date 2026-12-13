@@ -21,7 +21,9 @@ from imitation import expert
 from imitation.obs import OBS_DIM, ACT_DIM
 from imitation.workers import Workers
 
-GAMMA, LAM, CLIP = 0.99, 0.95, 0.2
+GAMMA, LAM, CLIP = 0.995, 0.95, 0.2
+# when the policy starts from behaviour cloning (--init): protect it
+INIT_LOG_STD, MAX_INIT_LOG_STD, CRITIC_ONLY = -1.9, -1.2, 10
 BATCH, ROLLOUT, EPOCHS = 512, 20480, 10
 RUNS = os.path.join(os.path.dirname(__file__), "runs")
 GOAL_FLAG, CRASH_FLAG = OBS_DIM, OBS_DIM + 1        # extra inputs that mark the absorbing states
@@ -147,6 +149,7 @@ def main():
     parser.add_argument("--workers", type=int, default=10)
     parser.add_argument("--eval-every", type=int, default=10, help="iterations between validations")
     parser.add_argument("--name")
+    parser.add_argument("--init", help="start the policy from this .npz (a behaviour cloning model)")
     args = parser.parse_args()
     out = os.path.join(RUNS, args.name or f"{args.algo}_seed{args.seed}")
     os.makedirs(out, exist_ok=True)
@@ -160,7 +163,13 @@ def main():
     val_jobs = [(r["scenario"], int(r["seed"])) for r in expert.split_rows("val")]
 
     actor, critic = mlp(OBS_DIM, ACT_DIM), mlp(OBS_DIM, 1)
-    log_std = nn.Parameter(torch.full((ACT_DIM,), -1.0))
+    log_std = nn.Parameter(torch.full((ACT_DIM,), INIT_LOG_STD if args.init else -1.0))
+    if args.init:
+        layers = [m for m in actor if isinstance(m, nn.Linear)]
+        with torch.no_grad():
+            for layer, (w, b) in zip(layers, load_weights(args.init)):
+                layer.weight.copy_(torch.from_numpy(w.T.copy()))
+                layer.bias.copy_(torch.from_numpy(b.copy()))
     train_log, val_log = Log(os.path.join(out, "train.csv")), Log(os.path.join(out, "val.csv"))
     extra = {}                                   # filled by the trainer, saved in full checkpoints
     best, began = (-1.0, 0.0), time.time()
@@ -222,6 +231,7 @@ def main():
     mean, var = 0.0, 1.0                              # running scale of the returns, for the critic
     iterations = args.steps // ROLLOUT
     expert_end = data["end"]
+    validate(0, 0)                                    # the starting policy
     for iteration in range(1, iterations + 1):
         batch, finished = workers.collect(weights_of(actor), log_std.detach().numpy().copy(), ROLLOUT)
         obs, act = torch.from_numpy(batch["obs"]), torch.from_numpy(batch["act"])
@@ -280,10 +290,11 @@ def main():
                 ratio = (log_prob(actor, log_std, obs[i], act[i]) - logp[i]).exp()
                 gain = torch.min(ratio * advantage[i], ratio.clamp(1 - CLIP, 1 + CLIP) * advantage[i])
                 policy_loss = -gain.mean()
-                opt_actor.zero_grad()
-                policy_loss.backward()
-                nn.utils.clip_grad_norm_(actor.parameters(), 0.5)
-                opt_actor.step()
+                if not (args.init and iteration <= CRITIC_ONLY):     # let the critic catch up first
+                    opt_actor.zero_grad()
+                    policy_loss.backward()
+                    nn.utils.clip_grad_norm_(actor.parameters(), 0.5)
+                    opt_actor.step()
                 value_loss = ((critic(obs[i]).squeeze(1) - (returns[i] - mean) / scale) ** 2).mean()
                 opt_critic.zero_grad()
                 value_loss.backward()
@@ -292,7 +303,7 @@ def main():
                 nn.utils.clip_grad_norm_(critic.parameters(), 0.5)
                 opt_critic.step()
                 with torch.no_grad():
-                    log_std.clamp_(-2.0, 0.0)
+                    log_std.clamp_(-2.0, MAX_INIT_LOG_STD if args.init else 0.0)
 
         with torch.no_grad():
             train_mse = ((actor(data["obs"][index]).clamp(-1, 1) - data["act"][index]) ** 2).mean().item()

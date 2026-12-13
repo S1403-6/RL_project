@@ -5,7 +5,7 @@
 Two groups of worlds, never used in training or for picking checkpoints:
   test  the test part of split.csv (worlds the expert solved)
   new   seeds 100000+, 100 per static scenario, all kept  <- the fair comparison
-For each model its best validation checkpoint (best.npz) is used. Also reports how far each
+For each model its best validation checkpoint (best.npz) is used, and for GAIL / AIRL also the last one. Also reports how far each
 model's (v, w) is from the expert's on the recorded test steps.
 Writes imitation/results/episodes.csv and summary.csv.
 """
@@ -38,7 +38,14 @@ def policy_for(name):
         return expert_decide
     if name == "straight":
         return straight
-    return as_policy(load_weights(os.path.join(RUNS, name, "best.npz")))
+    return as_policy(load_weights(model_file(name)))
+
+
+def model_file(name):
+    """"run" is its best validation checkpoint, "run@last" its last one."""
+    if name.endswith("@last"):
+        return sorted(glob.glob(os.path.join(RUNS, name[:-5], "ckpt_*.npz")))[-1]
+    return os.path.join(RUNS, name, "best.npz")
 
 
 _env = None
@@ -55,6 +62,7 @@ def episode(job):
 def main():
     models = sorted(os.path.basename(os.path.dirname(p)) for p in glob.glob(os.path.join(RUNS, "*", "best.npz"))
                     if not os.path.basename(os.path.dirname(p)).startswith("pilot"))
+    models += [m + "@last" for m in models if not m.startswith("bc")]
     test = [("test", r["scenario"], int(r["seed"])) for r in expert.split_rows("test")]
     new = [("new", s, 100000 + k) for s in worlds.STATIC for k in range(NEW_PER_SCENARIO)]
     names = ["expert", "straight"] + models
@@ -67,7 +75,7 @@ def main():
         writer.writerows(rows)
 
     data = expert.load("test")
-    error = {n: float(np.mean((np.clip(mean_action(load_weights(os.path.join(RUNS, n, "best.npz")), data["obs"]), -1, 1)
+    error = {n: float(np.mean((np.clip(mean_action(load_weights(model_file(n)), data["obs"]), -1, 1)
                                - data["act"]) ** 2)) for n in models}
     summary = []
     for group in ("test", "new"):
