@@ -1,0 +1,11 @@
+{
+ "dataset": "moving_samesize_lyapunov_memoryless",
+ "expert": "Lyapunov, no decision memory (lyapunov_memoryless)",
+ "sensors": "lidar, IMU, wheel encoders",
+ "localization": "EKF",
+ "policy_input": "goal [distance, bearing]; pose [x, y, yaw]; nearest 12 obstacles [ahead, left, v_ahead, v_left, radius]",
+ "output": "v (m/s), w (rad/s)",
+ "episodes": 1001,
+ "episodes_per_scenario": 143,
+ "steps": 167500
+}

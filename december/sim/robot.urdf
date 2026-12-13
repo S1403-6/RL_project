@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<robot name="diffbot">
+  <link name="base">
+    <inertial><mass value="5.0"/><origin xyz="0 0 -0.02"/>
+      <inertia ixx="0.05" iyy="0.07" izz="0.1" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><box size="0.4 0.28 0.1"/></geometry>
+      <material name="blue"><color rgba="0.1 0.3 0.9 1"/></material></visual>
+    <collision><geometry><box size="0.4 0.28 0.1"/></geometry></collision>
+    <visual><origin xyz="0.14 0 -0.05"/><geometry><sphere radius="0.03"/></geometry></visual>
+    <collision><origin xyz="0.14 0 -0.05"/><geometry><sphere radius="0.03"/></geometry></collision>
+    <visual><origin xyz="-0.14 0 -0.05"/><geometry><sphere radius="0.03"/></geometry></visual>
+    <collision><origin xyz="-0.14 0 -0.05"/><geometry><sphere radius="0.03"/></geometry></collision>
+  </link>
+  <link name="left_wheel">
+    <inertial><mass value="0.5"/><inertia ixx="0.001" iyy="0.0016" izz="0.001" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><origin rpy="1.5708 0 0"/><geometry><cylinder radius="0.08" length="0.04"/></geometry>
+      <material name="black"><color rgba="0.1 0.1 0.1 1"/></material></visual>
+    <collision><origin rpy="1.5708 0 0"/><geometry><cylinder radius="0.08" length="0.04"/></geometry></collision>
+  </link>
+  <link name="right_wheel">
+    <inertial><mass value="0.5"/><inertia ixx="0.001" iyy="0.0016" izz="0.001" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><origin rpy="1.5708 0 0"/><geometry><cylinder radius="0.08" length="0.04"/></geometry>
+      <material name="black"/></visual>
+    <collision><origin rpy="1.5708 0 0"/><geometry><cylinder radius="0.08" length="0.04"/></geometry></collision>
+  </link>
+  <joint name="left_wheel_joint" type="continuous">
+    <parent link="base"/><child link="left_wheel"/><origin xyz="0 0.18 0"/><axis xyz="0 1 0"/>
+  </joint>
+  <joint name="right_wheel_joint" type="continuous">
+    <parent link="base"/><child link="right_wheel"/><origin xyz="0 -0.18 0"/><axis xyz="0 1 0"/>
+  </joint>
+</robot>

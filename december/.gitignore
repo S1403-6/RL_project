@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+*.log
+*_console.txt
+
+# large generated files: recreate with the data/ and imitation/ scripts
+data/datasets*/**/*.tar
+imitation/cache/
+imitation/runs*/
